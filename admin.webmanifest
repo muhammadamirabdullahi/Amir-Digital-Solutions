@@ -1,0 +1,36 @@
+{
+    "name": "Amir Digital Solutions Admin",
+    "short_name": "Amir Admin",
+    "id": "./admin.html",
+    "start_url": "./admin.html",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#090a28",
+    "theme_color": "#090a28",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}
