@@ -847,6 +847,27 @@
           });
           if (!res.ok) throw res.status;
         }
+        async function publishToSupabase(content) {
+  try {
+    const { error } = await window.supabaseClient
+      .from('site_content')
+      .upsert({
+        id: 'main',
+        content: content,
+        updated_at: new Date().toISOString()
+      });
+
+    if (error) throw error;
+
+    alert('Website content saved successfully!');
+    return true;
+
+  } catch (error) {
+    console.error('Supabase publishing error:', error);
+    alert('Publishing failed: ' + error.message);
+    return false;
+  }
+}
         btn.disabled = true;
         try {
           const json = JSON.stringify(
@@ -873,6 +894,29 @@
         }
         btn.disabled = false;
       };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+    <script>
+      console.log("Supabase loaded:", !! 
+      window.supabaseClient);
+    </script>
+    <script>
+      async function testSupabaseConnection() {
+        const {data, error } = await window.supabaseClient 
+        .from('site_content')
+        .select('*')
+        .limit(1);
+
+        if (error) {
+          console.error("Database connection failed:",
+      error.message);
+        } else {
+          console.log("Database connection successful",
+        data);
+        }
+      }
+      testSupabaseConnection();
     </script>
   </body>
 </html>

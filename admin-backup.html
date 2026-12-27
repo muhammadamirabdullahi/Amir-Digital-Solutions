@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="manifest" href="admin.webmanifest" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="icon" href="icon-192.png" />
+    <meta name="theme-color" content="#090a28" />
+    <title>Amir Digital Solutions Studio</title>
+    <style>
+      :root {
+        --b: #0a5cff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        font:
+          14px system-ui,
+          sans-serif;
+        background: #eef3ff;
+        color: #0b1433;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        padding: 12px 16px;
+        background: #050b24;
+        color: #fff;
+      }
+      header b {
+        flex: 1;
+        font-size: 18px;
+      }
+      button {
+        border: 0;
+        border-radius: 20px;
+        padding: 9px 15px;
+        background: var(--b);
+        color: #fff;
+        font: 600 13px system-ui;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.35;
+      }
+      .g {
+        background: #dfe8ff;
+        color: #0b1433;
+      }
+      .x {
+        background: #ffe0e8;
+        color: #9f1239;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 190px minmax(320px, 1fr) 1fr;
+        gap: 16px;
+        padding: 16px;
+      }
+      nav {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      nav button {
+        text-align: left;
+        background: #fff;
+        color: #0b1433;
+      }
+      nav button.on {
+        background: var(--b);
+        color: #fff;
+      }
+      .card {
+        background: #fff;
+        border-radius: 14px;
+        padding: 16px;
+        margin-bottom: 12px;
+        box-shadow: 0 4px 18px #0a5cff14;
+      }
+      summary {
+        font-weight: 700;
+        cursor: pointer;
+      }
+      label {
+        display: block;
+        margin: 10px 0;
+        font-weight: 600;
+      }
+      input,
+      textarea {
+        display: block;
+        width: 100%;
+        margin-top: 5px;
+        padding: 10px;
+        border: 1px solid #cbd6f5;
+        border-radius: 9px;
+        font: 16px system-ui;
+      }
+      input[type="color"] {
+        height: 44px;
+        padding: 3px;
+      }
+      iframe {
+        width: 100%;
+        height: calc(100vh - 100px);
+        position: sticky;
+        top: 80px;
+        border: 0;
+        border-radius: 14px;
+        background: #fff;
+      }
+      .thumb {
+        max-width: 180px;
+        max-height: 130px;
+        display: block;
+        margin: 6px 0;
+        border-radius: 8px;
+      }
+      #toast {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 3;
+        background: #050b24;
+        color: #fff;
+        padding: 10px 16px;
+        border-radius: 20px;
+        white-space: nowrap;
+      }
+      @media (max-width: 1100px) {
+        main {
+          grid-template-columns: 170px 1fr;
+        }
+        iframe {
+          display: none;
+        }
+      }
+      @media (max-width: 650px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+        nav {
+          flex-direction: row;
+          overflow: auto;
+        }
+        nav button {
+          white-space: nowrap;
+        }
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 12px;
+      }
+      .grid .thumb {
+        width: 100%;
+        height: 120px;
+        object-fit: contain;
+        background: #080a28;
+      }
+      input[type="range"] {
+        padding: 0;
+      }
+      .star {
+        background: none;
+        color: #c5cbe0;
+        font-size: 30px;
+        padding: 2px;
+      }
+      .star.on {
+        color: #f5a623;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>Amir Digital Solutions</b><button class="g" id="pv">Preview</button
+      ><button id="pub">Download files</button
+      ><button id="live">Publish live</button
+      ><button class="x" id="reset">Discard draft</button>
+    </header>
+    <main>
+      <nav id="nav"></nav>
+      <div id="ed"></div>
+      <iframe id="frame" title="Live preview"></iframe>
+    </main>
+    <div id="toast" role="status" hidden></div>
+    <script src="content.js"></script>
+    <script src="schema.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script>
+      const K = "amir-draft3",
+        $ = (id) => document.getElementById(id);
+      let d,
+        cur = "general",
+        timer,
+        tt,
+        db;
+      try {
+        d = JSON.parse(localStorage.getItem(K));
+      } catch (e) {}
+      d = upgrade(d, SITE);
+      const r = indexedDB.open("amir-media", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("m");
+      r.onsuccess = () => {
+        db = r.result;
+        draw();
+      };
+      r.onerror = () => {
+        draw();
+        toast("Uploads are blocked in this browser");
+      };
+      const idb = (mode, fn) =>
+        new Promise((ok, no) => {
+          const q = fn(db.transaction("m", mode).objectStore("m"));
+          q.onsuccess = () => ok(q.result);
+          q.onerror = no;
+        });
+      function el(tag, p, parent) {
+        const x = Object.assign(document.createElement(tag), p);
+        parent?.append(x);
+        return x;
+      }
+      function toast(msg, undo) {
+        const t = $("toast");
+        t.textContent = msg + " ";
+        if (undo)
+          el(
+            "button",
+            {
+              textContent: "Undo",
+              onclick: () => {
+                undo();
+                t.hidden = true;
+              },
+            },
+            t,
+          );
+        t.hidden = false;
+        clearTimeout(tt);
+        tt = setTimeout(() => (t.hidden = true), 5000);
+      }
+      function save() {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          try {
+            localStorage.setItem(K, JSON.stringify(d));
+            if (frame.offsetParent)
+              frame.src = "index.html?preview&t=" + Date.now();
+          } catch (e) {
+            toast("Could not save the draft");
+          }
+        }, 700);
+      }
+      const change = () => {
+        save();
+        draw();
+      };
+      async function store(f) {
+        if (!db) {
+          toast("Uploads are blocked. Open this page in Chrome.");
+          return;
+        }
+        if (f.size > 5e7) {
+          toast("Keep each file under 50 MB");
+          return;
+        }
+        const ext = (f.type.split("/")[1] || f.name.split(".").pop())
+          .replace("quicktime", "mov")
+          .replace("jpeg", "jpg")
+          .replace(/\W.*/, "");
+        const path =
+          "media/" + Date.now() + Math.floor(Math.random() * 1e4) + "." + ext;
+        try {
+          await idb("readwrite", (s) => s.put(f, path));
+          return path;
+        } catch (e) {
+          toast("Not enough storage for " + f.name);
+        }
+      }
+      function thumb(v, box) {
+        const vid = /\.(mp4|webm|mov|ogg)$/i.test(v),
+          m = el(
+            vid ? "video" : "img",
+            { className: "thumb", src: v, controls: vid },
+            box,
+          );
+        if (db && v.startsWith("media/"))
+          idb("readonly", (s) => s.get(v)).then(
+            (b) => b && (m.src = URL.createObjectURL(b)),
+          );
+      }
+      function slider(box, obj, key, label, min, max) {
+        const l = el("label", { textContent: label + ": " + obj[key] }, box),
+          i = el("input", { type: "range", min, max, value: obj[key] }, l);
+        i.oninput = () => {
+          obj[key] = +i.value;
+          l.firstChild.textContent = label + ": " + i.value;
+          save();
+        };
+      }
+      function gallery(ed) {
+        const c = el("div", { className: "card" }, ed);
+        el("h3", { textContent: "Gallery: " + d.works.length + " slides" }, c);
+        const l = el(
+          "label",
+          { textContent: "Add photos or videos (pick one or several)" },
+          c,
+        );
+        el(
+          "input",
+          {
+            type: "file",
+            multiple: true,
+            accept: "image/*,video/*",
+            onchange: async (e) => {
+              for (const f of [...e.target.files]) {
+                const p = await store(f);
+                if (p)
+                  d.works.push({
+                    title: "",
+                    category: "",
+                    text: "",
+                    link: "",
+                    media: p,
+                    size: 100,
+                  });
+              }
+              change();
+            },
+          },
+          l,
+        );
+        slider(c, d.sizes, "work", "Frame height", 180, 700);
+        rows(
+          ed,
+          "Slides",
+          d.works,
+          { size: 100 },
+          (box, w) => {
+            media(box, w, "media", "Photo or video");
+            input(box, w, "title", "Title");
+            input(box, w, "category", "Category");
+            input(box, w, "text", "Description", "area");
+            input(box, w, "link", "Project link");
+            w.size = w.size || 100;
+            slider(box, w, "size", "Size %", 30, 100);
+          },
+          (w) => w.title || (w.media ? "Photo / video" : ""),
+        );
+      }
+      function stars(box, o) {
+        const l = el("label", { textContent: "Rating" }, box),
+          row = el("div", {}, l);
+        for (let n = 1; n <= 5; n++)
+          el(
+            "button",
+            {
+              type: "button",
+              className: "star" + (n <= o.rating ? " on" : ""),
+              textContent: "★",
+              ariaLabel: n + " stars",
+              onclick: (e) => {
+                e.preventDefault();
+                o.rating = o.rating == n ? 0 : n;
+                change();
+              },
+            },
+            row,
+          );
+      }
+      function input(box, obj, key, label, type) {
+        const l = el("label", { textContent: label }, box);
+        const i = el(
+          type == "area" || type == "r" || String(obj[key] || "").length > 60
+            ? "textarea"
+            : "input",
+          { value: obj[key] ?? "", rows: 3 },
+          l,
+        );
+        if (type == "l" || type == "color") {
+          i.type = type == "l" ? "number" : "color";
+          i.min = 0;
+          i.max = 100;
+        }
+        i.oninput = () => {
+          obj[key] = i.value;
+          save();
+        };
+      }
+      function media(box, obj, key, label) {
+        const l = el(
+            "label",
+            { textContent: label + " (photo or video)" },
+            box,
+          ),
+          v = obj[key];
+        if (v) {
+          thumb(v, box);
+          el(
+            "button",
+            {
+              className: "x",
+              textContent: "Remove media",
+              onclick: () => {
+                obj[key] = "";
+                change();
+              },
+            },
+            box,
+          );
+        }
+        el(
+          "input",
+          {
+            type: "file",
+            accept: "image/*,video/*",
+            onchange: async (e) => {
+              const f = e.target.files[0],
+                p = f && (await store(f));
+              if (p) {
+                obj[key] = p;
+                change();
+              }
+            },
+          },
+          l,
+        );
+        el(
+          "input",
+          {
+            placeholder: "Or paste an image, MP4 or YouTube link",
+            onchange: (e) => {
+              obj[key] = e.target.value.trim();
+              change();
+            },
+          },
+          l,
+        );
+      }
+      function rows(box, title, arr, blank, build, name) {
+        el("h3", { textContent: title }, box);
+        arr.forEach((o, n) => {
+          const c = el("details", { className: "card", open: o._open }, box);
+          c.ontoggle = () => (o._open = c.open);
+          el("summary", { textContent: name(o) || "New item" }, c);
+          build(c, o);
+          const move = (j) => {
+            [arr[n], arr[j]] = [arr[j], arr[n]];
+            change();
+          };
+          el(
+            "button",
+            {
+              className: "g",
+              textContent: "↑",
+              disabled: !n,
+              onclick: () => move(n - 1),
+            },
+            c,
+          );
+          el(
+            "button",
+            {
+              className: "g",
+              textContent: "↓",
+              disabled: n == arr.length - 1,
+              onclick: () => move(n + 1),
+            },
+            c,
+          );
+          el(
+            "button",
+            {
+              className: "g",
+              textContent: "Duplicate",
+              onclick: () => {
+                arr.splice(n + 1, 0, structuredClone(o));
+                change();
+              },
+            },
+            c,
+          );
+          el(
+            "button",
+            {
+              className: "x",
+              textContent: "Delete",
+              onclick: () => {
+                arr.splice(n, 1);
+                change();
+                toast("Deleted", () => {
+                  arr.splice(n, 0, o);
+                  change();
+                });
+              },
+            },
+            c,
+          );
+        });
+        el(
+          "button",
+          {
+            textContent: "+ Add",
+            onclick: () => {
+              arr.push({ ...structuredClone(blank), _open: true });
+              change();
+            },
+          },
+          box,
+        );
+      }
+      const fieldset = (list) => (c, o) =>
+        list.forEach(([key, label, type]) =>
+          type == "s"
+            ? stars(c, o)
+            : type == "m"
+              ? media(c, o, key, label)
+              : input(c, o, key, label, type),
+        );
+      const SETS = {
+        services: [
+          ["title", "Service name"],
+          ["icon", "Icon (symbol or emoji)"],
+          ["text", "Description", "area"],
+          ["points", "What’s included (one per line)", "area"],
+          ["price", "Price (optional)"],
+          ["button", "Button text"],
+          ["media", "Cover", "m"],
+        ],
+        works: [
+          ["title", "Title"],
+          ["category", "Category"],
+          ["text", "Description", "area"],
+          ["link", "Project link"],
+          ["media", "Project media", "m"],
+        ],
+        testimonials: [
+          ["media", "Person or company photo", "m"],
+          ["name", "Person or organisation"],
+          ["role", "Position / company"],
+          ["rating", "Rating", "s"],
+          ["quote", "Their review", "area"],
+          ["project", "Successful deal or project (e.g. Website delivered)"],
+          ["date", "Date"],
+        ],
+      };
+      function draw() {
+        const nav = $("nav"),
+          ed = $("ed");
+        nav.textContent = ed.textContent = "";
+        [
+          ...SCHEMA.map((s) => [s[0], s[1]]),
+          ["layout", "Layout & colour"],
+        ].forEach(([id, n]) =>
+          el(
+            "button",
+            {
+              textContent: n,
+              className: id == cur ? "on" : "",
+              onclick: () => {
+                cur = id;
+                draw();
+              },
+            },
+            nav,
+          ),
+        );
+        if (cur == "layout") {
+          const c = el("div", { className: "card" }, ed);
+          input(c, d, "accent", "Accent colour", "color");
+          const nameOf = (id) =>
+            SCHEMA.find((s) => s[0] == id)?.[1] ||
+            d.custom.find((x) => x.key == id)?.title ||
+            "New section";
+          el("h3", { textContent: "Page sections" }, ed);
+          d.order.forEach((id, n) => {
+            const c = el("div", { className: "card" }, ed);
+            el("b", { textContent: nameOf(id) + " " }, c);
+            [
+              ["↑", -1],
+              ["↓", 1],
+            ].forEach(([t, s]) =>
+              el(
+                "button",
+                {
+                  className: "g",
+                  textContent: t,
+                  disabled: !d.order[n + s],
+                  onclick: () => {
+                    [d.order[n], d.order[n + s]] = [d.order[n + s], id];
+                    change();
+                  },
+                },
+                c,
+              ),
+            );
+            const off = d.hidden.includes(id);
+            el(
+              "button",
+              {
+                className: off ? "" : "x",
+                textContent: off ? "Restore" : "Remove",
+                onclick: () => {
+                  d.hidden = off
+                    ? d.hidden.filter((x) => x != id)
+                    : [...d.hidden, id];
+                  change();
+                },
+              },
+              c,
+            );
+          });
+          d.custom.forEach((s, n) => {
+            const c = el("div", { className: "card" }, ed);
+            input(c, s, "title", "Section heading");
+            input(c, s, "text", "Text", "area");
+            media(c, s, "media", "Media");
+            el(
+              "button",
+              {
+                className: "x",
+                textContent: "Delete section",
+                onclick: () => {
+                  d.custom.splice(n, 1);
+                  d.order = d.order.filter((x) => x != s.key);
+                  change();
+                },
+              },
+              c,
+            );
+          });
+          el(
+            "button",
+            {
+              textContent: "+ New section",
+              onclick: () => {
+                const key = "c" + Date.now();
+                d.custom.push({
+                  key,
+                  title: "New section",
+                  text: "Write here",
+                });
+                d.order.push(key);
+                change();
+              },
+            },
+            ed,
+          );
+          return;
+        }
+        const [id, title, , fields, lists] = SCHEMA.find((s) => s[0] == cur),
+          s = d.sections[id];
+        el("h2", { textContent: title }, ed);
+        if (id == "work") gallery(ed);
+        if (SETS[id] && id != "work")
+          rows(
+            ed,
+            title + " items",
+            d[id],
+            {},
+            fieldset(SETS[id]),
+            (o) => o.title || o.name,
+          );
+        const sz = {
+          general: ["logo", "Logo height", 28, 90],
+          about: ["about", "Photo width %", 30, 100],
+          home: ["hero", "Card photo height", 120, 330],
+          services: ["service", "Cover height", 100, 400],
+          testimonials: ["client", "Photo size", 40, 120],
+        }[id];
+        if (sz) {
+          const c = el("div", { className: "card" }, ed);
+          slider(c, d.sizes, ...sz);
+          if (id == "general") media(c, d, "logo", "Replace logo mark");
+        }
+        if (id == "home") {
+          const c = el("div", { className: "card" }, ed);
+          media(c, d, "heroMedia", "Profile card");
+          input(
+            c,
+            d,
+            "phrases",
+            "Typing headline phrases (one per line)",
+            "area",
+          );
+          input(c, d, "headline", "Headline start", "area");
+        }
+        if (id == "about") {
+          const c = el("div", { className: "card" }, ed);
+          media(c, d, "aboutMedia", "About me photograph");
+          input(c, d, "typedName", "Your name");
+        }
+        if (id == "skills")
+          rows(
+            ed,
+            "Tabs",
+            d.tabs,
+            { skills: [] },
+            (c, t) => {
+              input(c, t, "name", "Tab name");
+              input(c, t, "kicker", "Small label");
+              input(c, t, "title", "Tab heading");
+              rows(
+                c,
+                "Skills in this tab",
+                (t.skills = t.skills || []),
+                { level: 70 },
+                fieldset([
+                  ["name", "Skill"],
+                  ["text", "Description"],
+                  ["level", "Level % (empty hides the bar)", "l"],
+                ]),
+                (k) => k.name,
+              );
+            },
+            (t) => t.name,
+          );
+        if (id == "contact") {
+          const so = el("div", { className: "card" }, ed);
+          el("h3", { textContent: "Social media links" }, so);
+          for (const k in d.socials)
+            input(
+              so,
+              d.socials,
+              k,
+              k == "x" ? "X" : k[0].toUpperCase() + k.slice(1),
+            );
+          const c = el("div", { className: "card" }, ed);
+          input(c, d, "email", "Email");
+          input(c, d, "whatsapp", "WhatsApp number (e.g. 234…)");
+        }
+        lists.forEach(([t, , , sub], i) =>
+          rows(
+            ed,
+            t,
+            s.l[i],
+            {},
+            fieldset(sub.map(([label, , type], k) => [k, label, type])),
+            (o) => o[0],
+          ),
+        );
+        const c = el("div", { className: "card" }, ed);
+        el(
+          "b",
+          { textContent: "Page text (clear a box to remove it from the page)" },
+          c,
+        );
+        fields.forEach(([label, , type], i) => input(c, s.f, i, label, type));
+      }
+      const frame = $("frame");
+      frame.src = "index.html?preview";
+      $("pv").onclick = () => {
+        localStorage.setItem(K, JSON.stringify(d));
+        open("index.html?preview");
+      };
+      $("reset").onclick = () => {
+        if (confirm("Discard all unpublished changes?")) {
+          localStorage.removeItem(K);
+          location.reload();
+        }
+      };
+      $("pub").onclick = async () => {
+        if (!window.JSZip) return toast("Connect to the internet, then reload");
+        const json = JSON.stringify(
+            d,
+            (k, v) => (k == "_open" ? undefined : v),
+            1,
+          ),
+          z = new JSZip();
+        z.file("content.js", "window.SITE=" + json + ";\n");
+        const missing = [];
+        for (const p of new Set(json.match(/media\/\d+\.\w+/g) || [])) {
+          const b = db && (await idb("readonly", (s) => s.get(p)));
+          b ? z.file(p, b) : missing.push(p);
+        }
+        const a = el("a", {
+          href: URL.createObjectURL(await z.generateAsync({ type: "blob" })),
+          download: "website-update.zip",
+        });
+        a.click();
+        toast(
+          missing.length
+            ? "Downloaded. Keep your existing media folder."
+            : "Downloaded website-update.zip",
+        );
+      };
+    </script>
+    <script>
+      if ("serviceWorker" in navigator && location.protocol.startsWith("http"))
+        navigator.serviceWorker.register("sw.js");
+      const b64 = (blob) =>
+        new Promise((ok) => {
+          const f = new FileReader();
+          f.onload = () => ok(f.result.split(",")[1]);
+          f.readAsDataURL(blob);
+        });
+      function connect() {
+        const repo = prompt(
+          "GitHub repository (username/repository)",
+          localStorage.getItem("gh-repo") || "",
+        );
+        if (!repo) return;
+        const token = prompt("Paste your GitHub token (stays on this device)");
+        if (!token) return;
+        localStorage.setItem("gh-repo", repo.trim());
+        localStorage.setItem("gh-token", token.trim());
+        return true;
+      }
+      document.getElementById("live").onclick = async (e) => {
+        const btn = e.target;
+        if (!localStorage.getItem("gh-token") && !connect()) return;
+        const repo = localStorage.getItem("gh-repo"),
+          headers = {
+            Authorization: "Bearer " + localStorage.getItem("gh-token"),
+            Accept: "application/vnd.github+json",
+          };
+        async function put(path, blob, skip) {
+          const url =
+              "https://api.github.com/repos/" + repo + "/contents/" + path,
+            old = await fetch(url, { headers, cache: "no-store" });
+          if (old.status != 200 && old.status != 404) throw old.status;
+          const sha = old.status == 200 ? (await old.json()).sha : undefined;
+          if (sha && skip) return;
+          const res = await fetch(url, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify({
+              message: "Update " + path + " from admin",
+              content: await b64(blob),
+              sha,
+            }),
+          });
+          if (!res.ok) throw res.status;
+        }
+        btn.disabled = true;
+        try {
+          const json = JSON.stringify(
+            d,
+            (k, v) => (k == "_open" ? undefined : v),
+            1,
+          );
+          for (const p of new Set(json.match(/media\/\d+\.\w+/g) || [])) {
+            const f = db && (await idb("readonly", (s) => s.get(p)));
+            if (f) {
+              toast("Uploading media…");
+              await put(p, f, true);
+            }
+          }
+          await put("content.js", new Blob(["window.SITE=" + json + ";\n"]));
+          toast("Published. Your site updates in a minute or two.");
+        } catch (err) {
+          if (err == 401 || err == 403 || err == 404) {
+            localStorage.removeItem("gh-token");
+            toast(
+              "GitHub refused. Check the repository name and token, then try again.",
+            );
+          } else toast("Publish failed. Check your internet and try again.");
+        }
+        btn.disabled = false;
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+    <script>
+      console.log("Supabase loaded:", !! 
+      window.supabaseClient);
+    </script>
+    <script>
+      async function testSupabaseConnection() {
+        const {data, error } = await window.supabaseClient 
+        .from('site_content')
+        .select('*')
+        .limit(1);
+
+        if (error) {
+          console.error("Database connection failed:",
+      error.message);
+        } else {
+          console.log("Database connection successful",
+        data);
+        }
+      }
+      testSupabaseConnection();
+    </script>
+  </body>
+</html>
